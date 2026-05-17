@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tribble">
+<title>Tribble Health Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Lora:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #fdf8f2;
+    --border: #f0e6d3;
+    --amber: #b45309;
+    --amber-dark: #92400e;
+    --amber-light: #fef3c7;
+    --amber-mid: #d97706;
+    --text: #1e293b;
+    --text-muted: #64748b;
+    --text-light: #94a3b8;
+    --white: #ffffff;
+    --teal-bg: #f0fdfa;
+    --teal-border: #99f6e4;
+    --teal-text: #0f766e;
+    --rose-bg: #fff1f2;
+    --rose-border: #fecdd3;
+    --rose-text: #be123c;
+    --green-bg: #f0fdf4;
+    --green-text: #166534;
+    --purple-bg: #faf5ff;
+    --purple-text: #7e22ce;
+    --slate-bg: #f8fafc;
+    --radius: 12px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  html { font-size: 16px; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); font-family: 'Lora', serif; color: var(--text); min-height: 100vh; }
+
+  /* Header */
+  .header {
+    position: sticky; top: 0; z-index: 100;
+    background: var(--bg); border-bottom: 2px solid var(--border);
+    box-shadow: 0 1px 8px rgba(0,0,0,0.04);
+  }
+  .header-inner {
+    max-width: 520px; margin: 0 auto;
+    padding: 12px 16px 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .header h1 { font-family: 'Playfair Display', serif; color: #5a4a3a; font-size: 1.2rem; font-weight: 700; }
+  .header p { font-size: 0.7rem; color: var(--text-light); margin-top: 1px; }
+  .entry-count { font-size: 0.7rem; color: var(--text-light); text-align: right; }
+  .saved-badge {
+    font-size: 0.7rem; background: #dcfce7; color: #166534;
+    padding: 4px 10px; border-radius: 999px; font-weight: 600;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .saved-badge.show { opacity: 1; }
+
+  /* Tabs */
+  .tabs { max-width: 520px; margin: 0 auto; padding: 0 16px; display: flex; gap: 4px; }
+  .tab-btn {
+    flex: 1; padding: 8px 4px; font-size: 0.72rem; font-weight: 600;
+    border: none; background: transparent; cursor: pointer;
+    border-bottom: 2px solid transparent; color: var(--text-light);
+    font-family: 'Lora', serif; transition: all 0.15s;
+    border-radius: 8px 8px 0 0;
+  }
+  .tab-btn.active { color: #92400e; border-bottom-color: var(--amber); background: var(--amber-light); }
+  .tab-btn:hover:not(.active) { color: var(--text-muted); }
+
+  /* Content */
+  .content { max-width: 520px; margin: 0 auto; padding: 20px 16px 80px; }
+
+  /* Section */
+  .section { margin-bottom: 20px; }
+  .section-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .section-header h3 { font-family: 'Playfair Display', serif; color: #5a4a3a; font-size: 0.95rem; font-weight: 600; }
+  .section-line { flex: 1; height: 1px; background: #f0e6d3; margin-left: 4px; }
+  .section-body { padding-left: 8px; }
+
+  /* Form elements */
+  label.field-label { display: block; font-size: 0.68rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  input[type="date"], input[type="time"], input[type="number"], input[type="text"], select, textarea {
+    border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 12px;
+    font-size: 0.875rem; font-family: 'Lora', serif; color: var(--text);
+    background: var(--white); outline: none; width: 100%;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: #fbbf24; box-shadow: 0 0 0 3px rgba(251,191,36,0.15);
+  }
+  textarea { resize: none; }
+  .date-row { display: flex; gap: 12px; margin-bottom: 20px; }
+  .date-row > div { flex: 1; }
+
+  /* Toggle buttons */
+  .toggle-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .toggle-btn {
+    padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: 500;
+    border: 1px solid #e2e8f0; background: var(--white); color: var(--text-muted);
+    cursor: pointer; transition: all 0.15s; font-family: 'Lora', serif;
+  }
+  .toggle-btn:hover { border-color: #fbbf24; background: #fffbeb; }
+  .toggle-btn.selected { background: var(--amber); color: white; border-color: var(--amber); box-shadow: var(--shadow); }
+
+  /* Checkbox row */
+  .check-row { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 6px 8px; border-radius: 8px; transition: background 0.1s; }
+  .check-row:hover { background: #fffbeb; }
+  .check-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--amber); cursor: pointer; flex-shrink: 0; }
+  .check-row span { font-size: 0.875rem; color: var(--text); }
+  .check-row .dose { font-size: 0.75rem; color: var(--text-light); margin-left: 2px; }
+  .prn-badge { font-size: 0.65rem; background: var(--amber-light); color: var(--amber-dark); padding: 2px 7px; border-radius: 999px; font-weight: 600; margin-left: 4px; }
+
+  /* Subfluid row */
+  .subfluid-row { display: flex; align-items: center; gap: 12px; }
+  .subfluid-row input[type="text"] { max-width: 140px; }
+  #subcuAmountWrap { display: none; }
+
+  /* Vomit sub-section */
+  #vomitDetails { display: none; padding-left: 24px; margin-top: 8px; }
+
+  /* Save button */
+  .save-btn {
+    width: 100%; padding: 14px; border-radius: 14px; border: none;
+    background: linear-gradient(135deg, #b45309, #92400e);
+    color: white; font-size: 1rem; font-weight: 600; font-family: 'Lora', serif;
+    cursor: pointer; box-shadow: 0 2px 8px rgba(146,64,14,0.25);
+    transition: all 0.15s; margin-top: 4px;
+  }
+  .save-btn:hover { box-shadow: 0 4px 14px rgba(146,64,14,0.3); transform: translateY(-1px); }
+  .save-btn:active { transform: scale(0.98); }
+
+  /* Badges */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; margin: 2px; }
+  .badge-rose { background: var(--rose-bg); color: var(--rose-text); }
+  .badge-amber { background: var(--amber-light); color: var(--amber-dark); }
+  .badge-green { background: var(--green-bg); color: var(--green-text); }
+  .badge-teal { background: var(--teal-bg); color: var(--teal-text); }
+  .badge-purple { background: var(--purple-bg); color: var(--purple-text); }
+  .badge-slate { background: var(--slate-bg); color: var(--text-muted); }
+
+  /* History cards */
+  .history-card { background: var(--white); border: 1px solid #f1f5f9; border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); margin-bottom: 10px; }
+  .history-card-header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .history-date { font-weight: 600; font-size: 0.875rem; color: var(--text); }
+  .history-time { color: var(--text-light); font-weight: 400; }
+  .delete-btn { background: none; border: none; font-size: 1.2rem; color: #cbd5e1; cursor: pointer; padding: 0 4px; line-height: 1; }
+  .delete-btn:hover { color: #fb7185; }
+  .history-badges { display: flex; flex-wrap: wrap; margin-top: 6px; }
+  .history-food { font-size: 0.72rem; color: var(--text-light); margin-top: 4px; }
+  .history-notes { font-size: 0.72rem; color: var(--text-muted); margin-top: 4px; font-style: italic; }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-light); }
+  .empty-state .icon { font-size: 2.5rem; margin-bottom: 10px; }
+
+  /* Trends */
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+  .stat-card { border-radius: var(--radius); border: 1px solid; padding: 12px; }
+  .stat-card.amber { background: #fffbeb; border-color: #fde68a; }
+  .stat-card.rose { background: var(--rose-bg); border-color: var(--rose-border); }
+  .stat-card.orange { background: #fff7ed; border-color: #fed7aa; }
+  .stat-card.slate { background: var(--slate-bg); border-color: #e2e8f0; }
+  .stat-icon { font-size: 1.4rem; margin-bottom: 4px; }
+  .stat-value { font-size: 1.6rem; font-weight: 700; color: var(--text); }
+  .stat-label { font-size: 0.7rem; color: var(--text-light); }
+
+  .transition-callout { border-radius: var(--radius); border: 1px solid var(--teal-border); background: var(--teal-bg); padding: 14px; margin-bottom: 20px; display: flex; gap: 10px; }
+  .transition-callout-body .title { font-weight: 600; color: var(--teal-text); font-size: 0.875rem; }
+  .transition-callout-body .sub { font-size: 0.75rem; color: #0d9488; margin-top: 2px; }
+
+  .weight-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .weight-label { font-size: 0.72rem; color: var(--text-light); width: 90px; flex-shrink: 0; }
+  .weight-bar-bg { flex: 1; background: #f1f5f9; border-radius: 999px; height: 10px; overflow: hidden; }
+  .weight-bar { height: 100%; background: #fbbf24; border-radius: 999px; transition: width 0.4s; }
+  .weight-val { font-size: 0.8rem; font-weight: 600; color: var(--text); width: 48px; text-align: right; flex-shrink: 0; }
+
+  .recent-row { display: flex; align-items: flex-start; gap: 8px; background: var(--white); border: 1px solid #f1f5f9; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
+  .recent-date { font-size: 0.7rem; color: var(--text-light); width: 76px; flex-shrink: 0; padding-top: 3px; }
+  .recent-badges { display: flex; flex-wrap: wrap; flex: 1; }
+
+  /* Vet summary */
+  .vet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .vet-header h3 { font-family: 'Playfair Display', serif; color: #5a4a3a; font-size: 0.95rem; font-weight: 600; }
+  .copy-btn {
+    font-size: 0.72rem; padding: 5px 12px; border-radius: 8px;
+    border: 1px solid #fde68a; color: var(--amber-dark); background: var(--white);
+    cursor: pointer; font-family: 'Lora', serif; transition: background 0.1s;
+  }
+  .copy-btn:hover { background: #fffbeb; }
+  .vet-box { background: var(--slate-bg); border: 1px solid #e2e8f0; border-radius: var(--radius); padding: 16px; }
+  .vet-pre { font-size: 0.72rem; color: var(--text); white-space: pre-wrap; line-height: 1.7; font-family: 'Lora', serif; }
+  .vet-note { font-size: 0.7rem; color: var(--text-light); text-align: center; margin-top: 10px; }
+
+  /* Export buttons */
+  .export-row { display: flex; gap: 10px; margin-bottom: 20px; }
+  .export-btn {
+    flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #e2e8f0;
+    background: var(--white); font-size: 0.78rem; font-weight: 600;
+    color: var(--text-muted); cursor: pointer; font-family: 'Lora', serif;
+    transition: all 0.15s; text-align: center;
+  }
+  .export-btn:hover { border-color: #fbbf24; background: #fffbeb; color: var(--amber-dark); }
+
+  /* Subsection spacing */
+  .field-group { margin-bottom: 12px; }
+  .indent { padding-left: 20px; }
+
+  /* Trends section header */
+  .trends-section-title { font-family: 'Playfair Display', serif; color: #5a4a3a; font-size: 0.95rem; font-weight: 600; margin-bottom: 12px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 99px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div>
+      <h1>🐱 Tribble</h1>
+      <p>IBD &amp; CKD Stage 2 Health Log</p>
+    </div>
+    <span class="saved-badge" id="savedBadge">✓ Saved</span>
+    <div class="entry-count" id="entryCount">0 entries</div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('log')">✏️ Log</button>
+    <button class="tab-btn" onclick="showTab('history')">📋 History</button>
+    <button class="tab-btn" onclick="showTab('trends')">📊 Trends</button>
+    <button class="tab-btn" onclick="showTab('vet')">🩺 Vet</button>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- LOG TAB -->
+  <div id="tab-log">
+    <div class="date-row">
+      <div><label class="field-label">Date</label><input type="date" id="logDate"></div>
+      <div><label class="field-label">Time</label><input type="time" id="logTime"></div>
+    </div>
+
+    <!-- Food & Hydration -->
+    <div class="section">
+      <div class="section-header"><span>🍽️</span><h3>Food &amp; Hydration</h3><div class="section-line"></div></div>
+      <div class="section-body">
+        <div class="field-group">
+          <label class="field-label">Food</label>
+          <select id="logFood">
+            <option value="">Select food...</option>
+            <option>Blue Buffalo Wilderness Wild Delights Minced Chicken &amp; Turkey</option>
+            <option>Royal Canin Veterinary Diet Renal Support Early Consult Loaf</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Amount eaten</label>
+          <div class="toggle-group" id="tg-appetite" data-multi="false"></div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Water intake</label>
+          <div class="toggle-group" id="tg-water" data-multi="false"></div>
+        </div>
+        <div class="subfluid-row">
+          <label class="check-row" style="flex-shrink:0">
+            <input type="checkbox" id="subcuCheck" onchange="toggleSubcu()">
+            <span>Sub-Q fluids given</span>
+          </label>
+          <span id="subcuAmountWrap"><input type="text" id="subcuAmount" placeholder="Amount (mL)" style="max-width:130px"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- GI & Nausea -->
+    <div class="section">
+      <div class="section-header"><span>🌿</span><h3>GI &amp; Nausea</h3><div class="section-line"></div></div>
+      <div class="section-body">
+        <div class="field-group">
+          <label class="field-label">Stool</label>
+          <div class="toggle-group" id="tg-stool" data-multi="false"></div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Nausea signs (select all)</label>
+          <div class="toggle-group" id="tg-nausea" data-multi="true"></div>
+        </div>
+        <div class="field-group">
+          <label class="check-row">
+            <input type="checkbox" id="vomitCheck" onchange="toggleVomit()">
+            <span style="font-weight:600">Vomiting episode</span>
+          </label>
+          <div id="vomitDetails">
+            <div class="field-group" style="margin-top:8px">
+              <label class="field-label">Type</label>
+              <div class="toggle-group" id="tg-vomit" data-multi="true"></div>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Episodes (#)</label>
+              <input type="number" id="vomitCount" min="1" placeholder="1" style="width:80px">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Urinary -->
+    <div class="section">
+      <div class="section-header"><span>💧</span><h3>Urinary</h3><div class="section-line"></div></div>
+      <div class="section-body">
+        <div class="toggle-group" id="tg-urine" data-multi="false"></div>
+      </div>
+    </div>
+
+    <!-- Wellbeing -->
+    <div class="section">
+      <div class="section-header"><span>🐾</span><h3>Wellbeing</h3><div class="section-line"></div></div>
+      <div class="section-body">
+        <div class="field-group">
+          <label class="field-label">Energy level</label>
+          <div class="toggle-group" id="tg-energy" data-multi="false"></div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Grooming</label>
+          <div class="toggle-group" id="tg-grooming" data-multi="false"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Weight -->
+    <div class="section">
+      <div class="section-header"><span>⚖️</span><h3>Weight</h3><div class="section-line"></div></div>
+      <div class="section-body" style="display:flex;align-items:center;gap:10px">
+        <input type="number" id="logWeight" step="0.1" min="0" placeholder="lbs" style="width:100px">
+        <span style="font-size:0.875rem;color:var(--text-muted)">lbs</span>
+        <span style="font-size:0.72rem;color:var(--text-light)">(every 1–2 weeks)</span>
+      </div>
+    </div>
+
+    <!-- Medications -->
+    <div class="section">
+      <div class="section-header"><span>💊</span><h3>Medications Given</h3><div class="section-line"></div></div>
+      <div class="section-body" id="medsSection"></div>
+    </div>
+
+    <!-- Notes -->
+    <div class="section">
+      <div class="section-header"><span>📝</span><h3>Notes</h3><div class="section-line"></div></div>
+      <div class="section-body">
+        <textarea id="logNotes" rows="3" placeholder="Anything else the vet should know..."></textarea>
+      </div>
+    </div>
+
+    <button class="save-btn" onclick="saveLog()">Save Entry</button>
+  </div>
+
+  <!-- HISTORY TAB -->
+  <div id="tab-history" style="display:none">
+    <div id="historyList"></div>
+  </div>
+
+  <!-- TRENDS TAB -->
+  <div id="tab-trends" style="display:none">
+    <div id="trendsContent"></div>
+  </div>
+
+  <!-- VET TAB -->
+  <div id="tab-vet" style="display:none">
+    <div id="vetContent"></div>
+  </div>
+
+</div>
+
+<script>
+const FOODS = [
+  "Blue Buffalo Wilderness Wild Delights Minced Chicken & Turkey",
+  "Royal Canin Veterinary Diet Renal Support Early Consult Loaf",
+  "Other"
+];
+const MEDS = [
+  { name: "Gabapentin 100mg", dose: "100mg", freq: "Twice daily", prn: false },
+  { name: "FortiFlora PRO Synbiotic", dose: "1 packet", freq: "Daily", prn: false },
+  { name: "Cerenia ¼ tablet", dose: "¼ tablet", freq: "As needed", prn: true }
+];
+const TOGGLE_GROUPS = {
+  appetite: { options: ["Ate all","Ate most","Ate some","Ate very little","Refused"], multi: false },
+  water: { options: ["Normal","Increased","Decreased","Not observed"], multi: false },
+  stool: { options: ["Normal","Soft","Loose/Diarrhea","Hard","Mucus","Blood tinged","None observed"], multi: false },
+  nausea: { options: ["Lip licking","Burping","Drooling","Ate non-food items","Hunched posture"], multi: true },
+  vomit: { options: ["Food","Bile (yellow)","Hairball","Clear liquid","Other"], multi: true },
+  urine: { options: ["Normal","Increased","Decreased","Straining","Blood tinged","None observed"], multi: false },
+  energy: { options: ["Normal","Playful","Calm","Lethargic","Hiding"], multi: false },
+  grooming: { options: ["Normal","Over-grooming","Under-grooming","Not observed"], multi: false }
+};
+const FOOD_TRANSITION = "2025-05-14";
+const STORAGE_KEY = "tribble-logs-v1";
+
+let logs = [];
+let toggleState = {};
+
+function loadLogs() {
+  try { logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { logs = []; }
+  updateEntryCount();
+}
+function saveLogs() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+  updateEntryCount();
+}
+function updateEntryCount() {
+  document.getElementById("entryCount").textContent = logs.length + " entr" + (logs.length === 1 ? "y" : "ies");
+}
+
+function formatDate(d) {
+  const dt = new Date(d + "T12:00:00");
+  return dt.toLocaleDateString("en-US", { month:"short", day:"numeric", year:"numeric" });
+}
+function today() { return new Date().toISOString().split("T")[0]; }
+function nowTime() { return new Date().toTimeString().slice(0,5); }
+
+// Build toggle groups
+function initToggles() {
+  Object.keys(TOGGLE_GROUPS).forEach(key => {
+    const cfg = TOGGLE_GROUPS[key];
+    toggleState[key] = cfg.multi ? [] : "";
+    const el = document.getElementById("tg-" + key);
+    if (!el) return;
+    el.innerHTML = "";
+    cfg.options.forEach(opt => {
+      const btn = document.createElement("button");
+      btn.className = "toggle-btn";
+      btn.textContent = opt;
+      btn.dataset.key = key;
+      btn.dataset.val = opt;
+      btn.onclick = () => toggleBtn(key, opt, cfg.multi, btn);
+      el.appendChild(btn);
+    });
+  });
+}
+
+function toggleBtn(key, val, multi, btn) {
+  if (multi) {
+    const arr = toggleState[key];
+    const idx = arr.indexOf(val);
+    if (idx > -1) { arr.splice(idx, 1); btn.classList.remove("selected"); }
+    else { arr.push(val); btn.classList.add("selected"); }
+  } else {
+    const already = toggleState[key] === val;
+    // deselect all
+    document.querySelectorAll(`[data-key="${key}"]`).forEach(b => b.classList.remove("selected"));
+    toggleState[key] = already ? "" : val;
+    if (!already) btn.classList.add("selected");
+  }
+}
+
+function resetToggles() {
+  Object.keys(TOGGLE_GROUPS).forEach(key => {
+    const cfg = TOGGLE_GROUPS[key];
+    toggleState[key] = cfg.multi ? [] : "";
+    document.querySelectorAll(`[data-key="${key}"]`).forEach(b => b.classList.remove("selected"));
+  });
+}
+
+function buildMeds() {
+  const el = document.getElementById("medsSection");
+  el.innerHTML = "";
+  MEDS.forEach(med => {
+    const label = document.createElement("label");
+    label.className = "check-row";
+    label.innerHTML = `
+      <input type="checkbox" data-med="${med.name}">
+      <span>${med.name} <span class="dose">· ${med.dose} · ${med.freq}</span></span>
+      ${med.prn ? '<span class="prn-badge">PRN</span>' : ''}
+    `;
+    el.appendChild(label);
+  });
+}
+
+function toggleSubcu() {
+  document.getElementById("subcuAmountWrap").style.display =
+    document.getElementById("subcuCheck").checked ? "inline" : "none";
+}
+function toggleVomit() {
+  document.getElementById("vomitDetails").style.display =
+    document.getElementById("vomitCheck").checked ? "block" : "none";
+}
+
+function resetForm() {
+  document.getElementById("logDate").value = today();
+  document.getElementById("logTime").value = nowTime();
+  document.getElementById("logFood").value = "";
+  document.getElementById("logWeight").value = "";
+  document.getElementById("logNotes").value = "";
+  document.getElementById("subcuCheck").checked = false;
+  document.getElementById("subcuAmount").value = "";
+  document.getElementById("subcuAmountWrap").style.display = "none";
+  document.getElementById("vomitCheck").checked = false;
+  document.getElementById("vomitCount").value = "";
+  document.getElementById("vomitDetails").style.display = "none";
+  document.querySelectorAll("#medsSection input[type='checkbox']").forEach(c => c.checked = false);
+  resetToggles();
+}
+
+function saveLog() {
+  const medsGiven = [];
+  document.querySelectorAll("#medsSection input[type='checkbox']:checked").forEach(c => medsGiven.push(c.dataset.med));
+
+  const entry = {
+    id: Date.now(),
+    date: document.getElementById("logDate").value || today(),
+    time: document.getElementById("logTime").value || nowTime(),
+    food: document.getElementById("logFood").value,
+    appetite: toggleState.appetite,
+    waterIntake: toggleState.water,
+    subcuFluid: document.getElementById("subcuCheck").checked,
+    subcuFluidAmount: document.getElementById("subcuAmount").value,
+    nauseaSigns: [...toggleState.nausea],
+    stool: toggleState.stool,
+    vomited: document.getElementById("vomitCheck").checked,
+    vomitTypes: [...toggleState.vomit],
+    vomitCount: document.getElementById("vomitCount").value,
+    urine: toggleState.urine,
+    energy: toggleState.energy,
+    grooming: toggleState.grooming,
+    weight: document.getElementById("logWeight").value,
+    medsGiven,
+    notes: document.getElementById("logNotes").value
+  };
+
+  logs.push(entry);
+  saveLogs();
+  showSaved();
+  resetForm();
+  showTab("history");
+}
+
+function showSaved() {
+  const el = document.getElementById("savedBadge");
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2000);
+}
+
+function deleteLog(id) {
+  logs = logs.filter(l => l.id !== id);
+  saveLogs();
+  renderHistory();
+}
+
+// Tab switching
+function showTab(name) {
+  ["log","history","trends","vet"].forEach(t => {
+    document.getElementById("tab-" + t).style.display = t === name ? "block" : "none";
+    document.querySelectorAll(".tab-btn").forEach((btn, i) => {
+      const names = ["log","history","trends","vet"];
+      btn.classList.toggle("active", names[i] === name);
+    });
+  });
+  if (name === "history") renderHistory();
+  if (name === "trends") renderTrends();
+  if (name === "vet") renderVet();
+}
+
+function badge(text, color) {
+  return `<span class="badge badge-${color}">${text}</span>`;
+}
+
+function renderHistory() {
+  const el = document.getElementById("historyList");
+  const sorted = [...logs].sort((a,b) => b.date.localeCompare(a.date) || (b.time||"").localeCompare(a.time||""));
+  if (!sorted.length) {
+    el.innerHTML = `<div class="empty-state"><div class="icon">📋</div><p>No entries yet.</p></div>`;
+    return;
+  }
+  el.innerHTML = sorted.map(l => {
+    const badges = [
+      l.vomited ? badge(`Vomit${l.vomitCount ? " ×"+l.vomitCount : ""}${l.vomitTypes?.length ? ": "+l.vomitTypes.join(", ") : ""}`, "rose") : "",
+      l.nauseaSigns?.length ? badge("Nausea: " + l.nauseaSigns.join(", "), "amber") : "",
+      l.appetite ? badge(l.appetite, ["Ate some","Ate very little","Refused"].includes(l.appetite) ? "amber" : "green") : "",
+      l.energy && l.energy !== "Normal" ? badge(l.energy, "slate") : "",
+      l.weight ? badge(l.weight + " lb", "teal") : "",
+      l.stool && !["Normal","None observed"].includes(l.stool) ? badge("Stool: "+l.stool, "purple") : "",
+      l.urine && !["Normal","None observed"].includes(l.urine) ? badge("Urine: "+l.urine, "teal") : "",
+      l.subcuFluid ? badge("Sub-Q" + (l.subcuFluidAmount ? " "+l.subcuFluidAmount+"mL" : ""), "teal") : "",
+      l.medsGiven?.length ? badge("Meds: "+l.medsGiven.length, "slate") : ""
+    ].filter(Boolean).join("");
+    const food = l.food ? `<div class="history-food">Food: ${l.food.split(" ").slice(0,4).join(" ")}…</div>` : "";
+    const notes = l.notes ? `<div class="history-notes">"${l.notes}"</div>` : "";
+    return `<div class="history-card">
+      <div class="history-card-header">
+        <div class="history-date">${formatDate(l.date)} <span class="history-time">${l.time ? "· "+l.time : ""}</span></div>
+        <button class="delete-btn" onclick="deleteLog(${l.id})">×</button>
+      </div>
+      <div class="history-badges">${badges}</div>
+      ${food}${notes}
+    </div>`;
+  }).join("");
+}
+
+function renderTrends() {
+  const el = document.getElementById("trendsContent");
+  if (!logs.length) {
+    el.innerHTML = `<div class="empty-state"><div class="icon">📊</div><p>No data yet — start logging to see trends!</p></div>`;
+    return;
+  }
+  const vomitDays = logs.filter(l => l.vomited).length;
+  const nauseaDays = logs.filter(l => l.nauseaSigns?.length > 0).length;
+  const appetiteIssues = logs.filter(l => ["Ate some","Ate very little","Refused"].includes(l.appetite)).length;
+  const weightLogs = logs.filter(l => l.weight).sort((a,b) => a.date.localeCompare(b.date));
+  const foodSinceTrans = logs.filter(l => l.date >= FOOD_TRANSITION);
+  const vomitSinceTrans = foodSinceTrans.filter(l => l.vomited).length;
+  const last14 = [...logs].sort((a,b) => b.date.localeCompare(a.date)).slice(0,14);
+
+  const weightBars = weightLogs.map(l => {
+    const pct = Math.min(100, (parseFloat(l.weight) / 15) * 100);
+    return `<div class="weight-row">
+      <span class="weight-label">${formatDate(l.date)}</span>
+      <div class="weight-bar-bg"><div class="weight-bar" style="width:${pct}%"></div></div>
+      <span class="weight-val">${l.weight} lb</span>
+    </div>`;
+  }).join("");
+
+  const recentRows = last14.map(l => {
+    const badges = [
+      l.vomited ? badge(`Vomit${l.vomitCount?" ×"+l.vomitCount:""}`, "rose") : "",
+      l.nauseaSigns?.length ? badge("Nausea","amber") : "",
+      l.appetite ? badge(l.appetite, ["Ate some","Ate very little","Refused"].includes(l.appetite)?"amber":"green") : "",
+      l.energy && l.energy!=="Normal" ? badge(l.energy,"slate") : "",
+      l.weight ? badge(l.weight+" lb","teal") : "",
+      l.stool && !["Normal","None observed"].includes(l.stool) ? badge("Stool: "+l.stool,"purple") : ""
+    ].filter(Boolean).join("");
+    return `<div class="recent-row"><span class="recent-date">${formatDate(l.date)}</span><div class="recent-badges">${badges}</div></div>`;
+  }).join("");
+
+  el.innerHTML = `
+    <div class="stat-grid">
+      <div class="stat-card amber"><div class="stat-icon">📋</div><div class="stat-value">${logs.length}</div><div class="stat-label">Total entries</div></div>
+      <div class="stat-card rose"><div class="stat-icon">🤢</div><div class="stat-value">${vomitDays}</div><div class="stat-label">Vomiting days</div></div>
+      <div class="stat-card orange"><div class="stat-icon">😟</div><div class="stat-value">${nauseaDays}</div><div class="stat-label">Nausea signs</div></div>
+      <div class="stat-card slate"><div class="stat-icon">🍽️</div><div class="stat-value">${appetiteIssues}</div><div class="stat-label">Low appetite</div></div>
+    </div>
+
+    <div class="transition-callout">
+      <span style="font-size:1.2rem">🔄</span>
+      <div class="transition-callout-body">
+        <div class="title">Food Transition (May 14)</div>
+        <div class="sub">${foodSinceTrans.length} entries since switch · ${vomitSinceTrans} vomiting episode${vomitSinceTrans!==1?"s":""}</div>
+        <div class="sub" style="margin-top:3px">Blue Buffalo Wilderness ← Royal Canin Renal Support</div>
+      </div>
+    </div>
+
+    ${weightLogs.length ? `<div style="margin-bottom:20px"><p class="trends-section-title">⚖️ Weight Trend</p>${weightBars}</div>` : ""}
+
+    <div><p class="trends-section-title">📅 Recent Activity</p>${recentRows || '<p style="font-size:0.8rem;color:var(--text-light)">No recent entries.</p>'}</div>
+  `;
+}
+
+function renderVet() {
+  const el = document.getElementById("vetContent");
+  if (!logs.length) {
+    el.innerHTML = `<div class="empty-state"><div class="icon">🩺</div><p>No data yet to summarize.</p></div>`;
+    return;
+  }
+  const sorted = [...logs].sort((a,b) => b.date.localeCompare(a.date));
+  const from = sorted[sorted.length-1]?.date;
+  const to = sorted[0]?.date;
+
+  const vomitLogs = logs.filter(l => l.vomited);
+  const vomitTypes = [...new Set(vomitLogs.flatMap(l => l.vomitTypes||[]))];
+  const nauseaLogs = logs.filter(l => l.nauseaSigns?.length > 0);
+  const allNauseaSigns = [...new Set(nauseaLogs.flatMap(l => l.nauseaSigns))];
+  const lowAppetite = logs.filter(l => ["Ate some","Ate very little","Refused"].includes(l.appetite));
+  const weightLogs = logs.filter(l => l.weight).sort((a,b) => a.date.localeCompare(b.date));
+  const firstW = weightLogs[0], lastW = weightLogs[weightLogs.length-1];
+  const wChange = firstW && lastW && firstW.id !== lastW.id
+    ? (parseFloat(lastW.weight) - parseFloat(firstW.weight)).toFixed(1) : null;
+  const stoolIssues = logs.filter(l => l.stool && !["Normal","None observed",""].includes(l.stool));
+  const urineIssues = logs.filter(l => l.urine && !["Normal","None observed",""].includes(l.urine));
+  const lethargyDays = logs.filter(l => ["Lethargic","Hiding"].includes(l.energy));
+  const foodSinceTrans = logs.filter(l => l.date >= FOOD_TRANSITION);
+  const vomitSinceTrans = foodSinceTrans.filter(l => l.vomited).length;
+  const groomingIssues = logs.filter(l => l.grooming && !["Normal","Not observed",""].includes(l.grooming));
+
+  const txt = `TRIBBLE — VET SUMMARY
+Period: ${formatDate(from)} – ${formatDate(to)} (${logs.length} entries)
+
+CURRENT MEDICATIONS
+• Gabapentin 100mg — twice daily
+• FortiFlora PRO Synbiotic — 1 packet daily
+• Cerenia ¼ tablet — as needed (PRN)
+
+FOOD
+Current: Blue Buffalo Wilderness Wild Delights Minced Chicken & Turkey
+Previous: Royal Canin Veterinary Diet Renal Support Early Consult Loaf
+Transition completed: May 14, 2025
+Post-transition entries: ${foodSinceTrans.length} | Vomiting since switch: ${vomitSinceTrans}
+
+GI / NAUSEA
+Vomiting: ${vomitLogs.length} of ${logs.length} logged days (${Math.round(vomitLogs.length/logs.length*100)}%)${vomitTypes.length ? "\nVomit types: "+vomitTypes.join(", ") : ""}
+Nausea signs: ${nauseaLogs.length} days — Signs: ${allNauseaSigns.join(", ")||"none"}
+Stool concerns: ${stoolIssues.length ? stoolIssues.map(l=>formatDate(l.date)+": "+l.stool).join("; ") : "none noted"}
+
+APPETITE
+${logs.filter(l=>l.appetite==="Ate all").length} ate all | ${logs.filter(l=>l.appetite==="Ate most").length} ate most | ${lowAppetite.length} reduced appetite
+
+URINARY
+${urineIssues.length ? urineIssues.map(l=>formatDate(l.date)+": "+l.urine).join("; ") : "No urinary concerns noted"}
+
+WEIGHT
+${weightLogs.length
+  ? `Most recent: ${lastW.weight} lbs (${formatDate(lastW.date)})${wChange ? " | Change from "+firstW.weight+" lbs: "+(wChange>0?"+":"")+wChange+" lbs" : ""}`
+  : "No weight recorded"}
+
+ENERGY / BEHAVIOR
+Lethargy/hiding: ${lethargyDays.length} day(s)
+${groomingIssues.length ? "Grooming concerns: "+groomingIssues.map(l=>formatDate(l.date)+": "+l.grooming).join("; ") : "Grooming: no concerns noted"}
+
+OWNER NOTES
+${logs.filter(l=>l.notes).map(l=>formatDate(l.date)+": "+l.notes).join("\n")||"None"}`;
+
+  el.innerHTML = `
+    <div class="export-row">
+      <button class="export-btn" onclick="exportJSON()">⬇️ Export JSON</button>
+      <button class="export-btn" onclick="exportCSV()">⬇️ Export CSV</button>
+    </div>
+    <div class="vet-header">
+      <h3>🩺 Vet Summary Report</h3>
+      <button class="copy-btn" onclick="copyVet()">Copy</button>
+    </div>
+    <div class="vet-box"><pre class="vet-pre" id="vetText">${txt.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</pre></div>
+    <p class="vet-note">Copy and paste into an email or patient portal message to your vet.</p>
+  `;
+  window._vetText = txt;
+}
+
+function copyVet() {
+  navigator.clipboard.writeText(window._vetText || "").then(() => showSaved());
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(logs, null, 2)], { type: "application/json" });
+  downloadBlob(blob, "tribble-logs-" + today() + ".json");
+}
+
+function exportCSV() {
+  const cols = ["id","date","time","food","appetite","waterIntake","subcuFluid","subcuFluidAmount","nauseaSigns","stool","vomited","vomitTypes","vomitCount","urine","energy","grooming","weight","medsGiven","notes"];
+  const rows = [cols.join(",")];
+  logs.forEach(l => {
+    rows.push(cols.map(c => {
+      const v = l[c];
+      if (Array.isArray(v)) return '"' + v.join("; ") + '"';
+      if (typeof v === "string" && v.includes(",")) return '"' + v + '"';
+      return v ?? "";
+    }).join(","));
+  });
+  const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+  downloadBlob(blob, "tribble-logs-" + today() + ".csv");
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+// Init
+loadLogs();
+initToggles();
+buildMeds();
+document.getElementById("logDate").value = today();
+document.getElementById("logTime").value = nowTime();
+</script>
+</body>
+</html>
